@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MeshShell } from "@baditaflorin/mesh-common";
+import { MeshShell, initialMeshRoomId } from "@baditaflorin/mesh-common";
 import { PairView } from "./features/pair/Pair";
 import { SettingsExtras } from "./features/settings/SettingsExtras";
 import { appConfig } from "./shared/config";
@@ -22,7 +22,7 @@ function readNumber(key: string, fallback: number): number {
 }
 
 export function App() {
-  const [roomId, setRoomId] = useState(() => readString(STORAGE.room, "default"));
+  const [roomId, setRoomId] = useState(() => initialMeshRoomId(appConfig));
   const [name, setName] = useState(() => readString(STORAGE.name, ""));
   const [flipIntervalMin, setFlipIntervalMin] = useState(() => readNumber(STORAGE.flipMin, 25));
   const [lookbackWeeks, setLookbackWeeks] = useState(() => readNumber(STORAGE.lookback, 8));
