@@ -5,20 +5,21 @@
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![No backend](https://img.shields.io/badge/backend-none-1a160a?style=flat-square)](docs/adr/0001-deployment-mode.md)
 
-> Peer-to-peer mesh: pair-programming rotation manager. Suggest fresh pairs by weighted-greedy matching, sync driver-navigator role flip every 25 min across both phones in each pair.
+> Pairs for a group, on everybody's phone: the page suggests who goes with whom, first people who have not been together yet, and tells both phones whose turn it is.
 
 **Live:** https://baditaflorin.github.io/mesh-pair-rotation/
 
-A small team app for organizing pair-programming sprints. Add yourself
-to the roster, tap **Suggest pairs**, and the matcher proposes a fresh
-set based on per-pair history (older pairings get prioritized to break
-cliques). Lock pairs that should stick; confirm to start the sprint.
+Made for pair programming, and it works for any group that talks, learns or
+works two by two. Type your name on the first page, tap **Connect**, then tap
+**Suggest pairs**: the page prefers people who have never been together, then
+the pair that was together longest ago. Lock pairs that should stay; confirm to
+start the round.
 
-Once a sprint is active, every phone in a pair displays "you are
-DRIVING" or "you are NAVIGATING" with a countdown to the next flip.
-When the timer hits zero, both phones vibrate and beep. Sprint state
-is mesh-time-synced — a phone joining mid-sprint shows the same role
-and the same remaining-to-flip time as everyone else.
+During a round every phone in a pair shows "Your turn" or the name of the other
+person, with a countdown to the next change. When it reaches zero, both phones
+vibrate and beep. A phone that joins in the middle shows the same turn and the
+same time left as everyone else. The room remembers who has been together as
+long as one phone stays in it.
 
 ## How it works
 
@@ -28,10 +29,10 @@ and the same remaining-to-flip time as everyone else.
 3. **Suggest pairs** runs a weighted-greedy match: candidate pairs are
    scored by `now - lastPaired` (never-paired = `+∞`), sorted desc with
    a deterministic tie-break, and matched greedily.
-4. **Confirm and start sprint** writes the sprint record into
+4. **Confirm and start** writes the sprint record into
    `Y.Map<sprintId, Sprint>("sprints")` and updates `history` for every
    new pair, all in one Yjs transaction.
-5. **Role flip** is `floor(max(0, meshNow - sprint.startedAt) /
+5. **Whose turn it is** is `floor(max(0, meshNow - sprint.startedAt) /
 flipIntervalMs) % 2` (`flipHalf` in `matching.ts`). Both phones in a
    pair compute identically; clamping elapsed at 0 keeps a phone whose
    mesh-clock lands a few ms _before_ `startedAt` from flipping to the
@@ -90,9 +91,7 @@ Override from the in-app Settings drawer.
 ## Settings (in-app)
 
 - **Room ID**
-- **Your name** — appears in the roster
-- **Flip interval (minutes)** — default 25
-- **Lookback (weeks)** — soft hint to the matcher
+- **Change turns every (minutes)** — default 25
 - **Signaling / TURN URLs** — overrides
 
 ## ADRs

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTone } from "@baditaflorin/mesh-common";
+import { MeshNameInput, useTone } from "@baditaflorin/mesh-common";
 import { createRoomSync } from "../sync/yjsRoom";
 import { createClockSync } from "../sync/clockSync";
 import { maybeFetchTurnCredentials } from "../sync/iceConfig";
@@ -22,6 +22,7 @@ type Sprint = {
 type Props = {
   roomId: string;
   myName: string;
+  onNameChange: (next: string) => void;
   flipIntervalMin: number;
 };
 
@@ -38,7 +39,7 @@ function isoWeek(d: Date = new Date()): string {
   return `${d.getUTCFullYear()}-W${week.toString().padStart(2, "0")}`;
 }
 
-export function PairView({ roomId, myName, flipIntervalMin }: Props) {
+export function PairView({ roomId, myName, onNameChange, flipIntervalMin }: Props) {
   const [armed, setArmed] = useState(false);
   const [roster, setRoster] = useState<string[]>([]);
   const [sprintId, setSprintId] = useState<string>(() => isoWeek());
@@ -80,7 +81,8 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
     const ySprints = doc.getMap<Sprint>("sprints");
     const yHistory = doc.getMap<{ lastPaired: number }>("history");
 
-    const readRoster = () => setRoster(yRoster.toArray());
+    // A phone that reloads writes its name again before it hears from the others.
+    const readRoster = () => setRoster([...new Set(yRoster.toArray())]);
     const readSprint = () => setSprint((ySprints.get(sprintId) as Sprint | undefined) ?? null);
     const readHistory = () => {
       const out: PairHistory = {};
@@ -155,7 +157,7 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
 
   const proposeNewPairs = () => {
     const lockedPairs: PairTuple[] = [];
-    sprint?.pairs.forEach((p) => {
+    proposed?.forEach((p) => {
       if (locked.has(pairKey(p[0], p[1]))) lockedPairs.push(p);
     });
     const { pairs, rest } = suggestPairs(roster, history, Date.now(), lockedPairs);
@@ -207,18 +209,22 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
       <div className="pair-arm">
         <h1>mesh-pair-rotation</h1>
         <p>
-          Pair-programming rotation manager. Suggest fresh pairs using a weighted-greedy match on
-          the per-pair history; sync the driver-navigator role flip every {flipIntervalMin} minutes
-          across both phones in each pair.
+          Pairs for a group. The page suggests who goes with whom: first people who have not been
+          together yet, then those whose last time was longest ago. In each pair the turn changes
+          every {flipIntervalMin} minutes, on all phones at the same moment.
         </p>
-        <p className="pair-arm-info">
-          Joining as <code>{myName || "(no name set)"}</code> · sprint <code>{sprintId}</code>
-        </p>
+        <MeshNameInput
+          className="pair-name"
+          label="Your name"
+          placeholder="Alex"
+          value={myName}
+          onChange={onNameChange}
+        />
         <button type="button" className="pair-arm-button" onClick={arm} disabled={!myName.trim()}>
-          {myName.trim() ? "Connect" : "Set your name first"}
+          {myName.trim() ? "Connect" : "Type your name first"}
         </button>
         <p className="pair-hint">
-          Room <code>{roomId}</code> · use the ⚙ gear to set your name
+          Room <code>{roomId}</code>
         </p>
       </div>
     );
@@ -235,12 +241,13 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
           {peers + 1} {peers + 1 === 1 ? "phone" : "phones"}
         </span>
         <span aria-hidden="true">·</span>
-        <span>sprint {sprintId}</span>
+        <span>
+          {roster.length} {roster.length === 1 ? "person" : "people"}
+        </span>
       </div>
 
-      <h2 className="pair-section-head">Roster</h2>
+      <h2 className="pair-section-head">People</h2>
       <div className="pair-roster">
-        {roster.length === 0 && <em>No one yet — set your name in Settings.</em>}
         {roster.map((n) => (
           <span
             key={n}
@@ -252,7 +259,8 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
       </div>
       {roster.length < 2 && (
         <p className="pair-rest">
-          Waiting for teammates — share this room (📡 top-right) so they join, then Suggest pairs.
+          Waiting for the others. Tap Invite at the top right so they can join, then tap Suggest
+          pairs.
         </p>
       )}
 
@@ -262,7 +270,7 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
         </button>
         {sprint && (
           <button type="button" onClick={endSprint}>
-            End sprint
+            End round
           </button>
         )}
       </div>
@@ -295,7 +303,7 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
           )}
           <div className="pair-actions">
             <button type="button" onClick={confirmSprint}>
-              Confirm and start sprint
+              Confirm and start
             </button>
           </div>
         </div>
@@ -303,7 +311,7 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
 
       {sprint && !proposed && (
         <>
-          <h2 className="pair-section-head">Sprint in progress</h2>
+          <h2 className="pair-section-head">This round</h2>
           {myPair && (
             <div className="pair-mine">
               <div className="pair-mine-names">
@@ -312,16 +320,12 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
                 <span className="pair-mine-name">{myPair[1]}</span>
               </div>
               <div className="pair-role">
-                You are{" "}
                 <strong className="pair-role-active">
-                  {(half === 0 && myPair[0] === myName.trim()) ||
-                  (half === 1 && myPair[1] === myName.trim())
-                    ? "DRIVING"
-                    : "NAVIGATING"}
+                  {myPair[half] === myName.trim() ? "Your turn" : `${myPair[half]}’s turn`}
                 </strong>
               </div>
               <div className="pair-countdown">
-                flip in {formatClock(Math.ceil(nextFlipMs / 1000))}
+                turn changes in {formatClock(Math.ceil(nextFlipMs / 1000))}
               </div>
             </div>
           )}
@@ -335,7 +339,7 @@ export function PairView({ roomId, myName, flipIntervalMin }: Props) {
                   className={"pair-card pair-card-active" + (isMine ? " pair-card-mine" : "")}
                 >
                   <span>
-                    <strong>{driver}</strong> drives — <em>{driver === a ? b : a}</em> navigates
+                    <strong>{driver}</strong>’s turn, with <em>{driver === a ? b : a}</em>
                   </span>
                 </div>
               );

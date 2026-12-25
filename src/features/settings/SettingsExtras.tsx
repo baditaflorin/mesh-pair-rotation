@@ -1,29 +1,13 @@
 type Props = {
-  name: string;
-  onNameChange: (next: string) => void;
   flipIntervalMin: number;
   onFlipIntervalMinChange: (next: number) => void;
-  lookbackWeeks: number;
-  onLookbackWeeksChange: (next: number) => void;
 };
 
-export function SettingsExtras({
-  name,
-  onNameChange,
-  flipIntervalMin,
-  onFlipIntervalMinChange,
-  lookbackWeeks,
-  onLookbackWeeksChange,
-}: Props) {
+export function SettingsExtras({ flipIntervalMin, onFlipIntervalMinChange }: Props) {
   return (
     <>
       <label>
-        <span>Your name</span>
-        <input value={name} onChange={(e) => onNameChange(e.target.value)} placeholder="Alex" />
-      </label>
-
-      <label>
-        <span>Flip interval (minutes)</span>
+        <span>Change turns every (minutes)</span>
         <input
           type="number"
           min={5}
@@ -34,20 +18,9 @@ export function SettingsExtras({
         />
       </label>
 
-      <label>
-        <span>Lookback (weeks) for "freshness" scoring</span>
-        <input
-          type="number"
-          min={1}
-          max={52}
-          value={lookbackWeeks}
-          onChange={(e) => onLookbackWeeksChange(Math.max(1, Number(e.target.value) || 8))}
-        />
-      </label>
-
       <p className="settings-help">
-        The matcher prefers pairings that have been apart the longest. Lookback is a soft hint —
-        history older than K weeks is still considered, just outranked by anyone who's never paired.
+        The phone that starts a round decides how long a turn is. The page prefers people who have
+        never been together, then the pair that was together longest ago.
       </p>
     </>
   );
