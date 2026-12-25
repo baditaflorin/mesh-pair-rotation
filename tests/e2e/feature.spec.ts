@@ -17,22 +17,9 @@ const storagePrefix = pkg.name;
  * set a distinct name, arm, and land in the same roster before A can match.
  */
 
-/** Set the per-peer display name via the settings drawer and connect. */
+/** Type the name on the first page and connect. */
 async function joinAs(page: Page, name: string): Promise<void> {
-  // The settings drawer may auto-open when no name is set; otherwise click the FAB.
-  const drawer = page.locator(".mesh-settings-drawer, .settings-drawer");
-  if ((await drawer.count()) === 0) {
-    await page.getByLabel("Open settings").click();
-  }
-  const nameInput = page.getByPlaceholder("Alex");
-  await nameInput.fill(name);
-  // Close the drawer so its overlay stops intercepting the Connect click.
-  await page
-    .getByRole("button", { name: /^close$/i })
-    .first()
-    .click();
-  await expect(page.locator(".mesh-settings-overlay")).toHaveCount(0);
-  // Arm the mesh — button label flips to "Connect" once a name is set.
+  await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: /^connect$/i }).click();
 }
 
@@ -54,28 +41,28 @@ test("a generated pairing on peer A is seen identically by peer B", async ({
     // Peer A drives the advertised core action: suggest pairs, then confirm.
     await a.getByRole("button", { name: /suggest pairs/i }).click();
     await expect(a.locator(".pair-proposed")).toBeVisible();
-    await a.getByRole("button", { name: /confirm and start sprint/i }).click();
+    await a.getByRole("button", { name: /confirm and start/i }).click();
 
     // Peer A now shows the live sprint with the Alice+Bob pairing.
-    await expect(a.getByText(/Sprint in progress/i)).toBeVisible();
+    await expect(a.getByText("This round")).toBeVisible();
     await expect(a.locator(".pair-list .pair-card-active")).toContainText("Alice");
     await expect(a.locator(".pair-list .pair-card-active")).toContainText("Bob");
 
     // THE LOAD-BEARING CROSS-PEER ASSERTION: peer B sees the SAME sprint
     // pairing, written by A into the shared Yjs "sprints" map and observed on B.
-    await expect(b.getByText(/Sprint in progress/i)).toBeVisible();
+    await expect(b.getByText("This round")).toBeVisible();
     const bCard = b.locator(".pair-list .pair-card-active");
     await expect(bCard).toContainText("Alice");
     await expect(bCard).toContainText("Bob");
 
     // THE HEADLINE FEATURE: both phones derive the SAME driver/navigator role
     // from the synced sprint (startedAt + flipIntervalMs) over mesh-time — not
-    // just the same pairing. The active card reads "<driver> drives — <nav>
-    // navigates"; the driver name must be identical on A and B, or the role
+    // just the same pairing. The active card reads "<driver>'s turn, with
+    // <other>"; the driver name must be identical on A and B, or the role
     // flip would desync between phones.
     const driverOf = async (page: typeof a): Promise<string> => {
       const text = (await page.locator(".pair-list .pair-card-active").first().innerText()).trim();
-      return /^(.+?)\s+drives\b/.exec(text)?.[1]?.trim() ?? "";
+      return /^(.+?)’s turn\b/.exec(text)?.[1]?.trim() ?? "";
     };
     await expect.poll(() => driverOf(a)).toMatch(/^(Alice|Bob)$/);
     expect(await driverOf(b)).toBe(await driverOf(a));

@@ -2,7 +2,7 @@ export const appConfig = {
   appName: "mesh-pair-rotation",
   storagePrefix: "mesh-pair-rotation",
   description:
-    "Mob-program rotation timer with freshness-aware pair matching — picks who's been apart longest.",
+    "Pairs for a group: suggests who goes with whom, first people who have not been together yet, and tells both phones whose turn it is.",
   accentHex: "#f5a524",
   version: __APP_VERSION__,
   commit: __GIT_COMMIT__,
